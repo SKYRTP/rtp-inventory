@@ -970,7 +970,7 @@ body.owner-mode .team-only  { display: none; }
 </div>
 
 <header>
-  <div class="logo">RTP Inventory <span>Command</span> <span id="app-version" style="font-size:9px;color:var(--muted);font-weight:400">v131</span></div>
+  <div class="logo">RTP Inventory <span>Command</span> <span id="app-version" style="font-size:9px;color:var(--muted);font-weight:400">v132</span></div>
   <div class="hrow">
     <span class="sync-meta" id="sync-meta">Mar 8 – May 7 2026 Shopify data loaded</span>
   </div>
@@ -6554,7 +6554,7 @@ function submitPackaging() {
   // Reset form
   document.getElementById('pkg-sku').value   = '';
   document.getElementById('pkg-qty').value   = '';
-  document.getElementById('pkg-by').value    = '';
+  document.getElementById('pkg-by').value    = currentUser ? currentUser.name : ''; // v132: keep the signed-in name (the box is locked)
   document.getElementById('pkg-notes').value = '';
   if(document.getElementById('pkg-vendor')) document.getElementById('pkg-vendor').value='';
   document.getElementById('pkg-preview').style.display = 'none';
@@ -8596,13 +8596,14 @@ function renderSockPackagingHistory() {
   list.innerHTML = log.map(function(e) {
     var methodLabel = e.method === 'inhouse' ? 'In-House' : 'Fulfillment Center';
     return '<div class="recv-entry" style="margin-bottom:6px;' + pkgVoidRowStyle(e) + '">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">' +
         '<span style="font-size:10px;font-weight:500;color:var(--text);' + pkgVoidTitleStyle(e) + '">' + (e.rawSku || '—') + '</span>' +
-        '<div style="display:flex;gap:4px">' + pkgEntryControls('packagingLog', e, 'renderSockPackagingHistory') + '</div>' +
+        '<div style="display:flex;gap:4px;flex-wrap:wrap">' + pkgEntryControls('packagingLog', e, 'renderSockPackagingHistory') + '</div>' +
       '</div>' +
       '<div style="font-size:9px;color:var(--muted);margin-top:2px">' +
         fmtJobDate(e) + ' &middot; ' + e.qty + ' pairs &middot; ' + methodLabel +
-        (e.by ? ' &middot; ' + e.by : '') + pkgVoidBadge(e) +
+        (e.by ? ' &middot; ' + e.by : '') +
+        ((e.doneBy && currentUser && currentUser.role === 'owner') ? ' &middot; paid: ' + e.doneBy : '') + pkgVoidBadge(e) +
         (e.notes ? '<br><span style="color:var(--text-dim)">' + e.notes + '</span>' : '') +
       '</div>' + pkgNoteThreadHTML(e) +
     '</div>';
@@ -8619,14 +8620,15 @@ function renderGripPackagingHistory() {
   }
   list.innerHTML = log.map(function(e) {
     return '<div class="recv-entry" style="margin-bottom:6px;' + pkgVoidRowStyle(e) + '">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">' +
         '<span style="font-size:10px;font-weight:500;color:var(--text);' + pkgVoidTitleStyle(e) + '">' + e.label + '</span>' +
-        '<div style="display:flex;gap:4px">' + pkgEntryControls('gripPkgLog', e, 'renderGripPackagingHistory') + '</div>' +
+        '<div style="display:flex;gap:4px;flex-wrap:wrap">' + pkgEntryControls('gripPkgLog', e, 'renderGripPackagingHistory') + '</div>' +
       '</div>' +
       '<div style="font-size:9px;color:var(--muted);margin-top:2px">' +
         fmtJobDate(e) + ' &middot; ' + e.qty + ' packaged &middot; ' + e.rollsUsed + ' rolls used &middot; ' +
         (e.method === 'inhouse' ? 'In-House' : 'Outsourced') +
-        (e.by && e.by !== '—' ? ' &middot; ' + e.by : '') + pkgVoidBadge(e) +
+        (e.by && e.by !== '—' ? ' &middot; ' + e.by : '') +
+        ((e.doneBy && currentUser && currentUser.role === 'owner') ? ' &middot; paid: ' + e.doneBy : '') + pkgVoidBadge(e) +
         (e.notes ? '<br><span style="color:var(--text-dim)">' + e.notes + '</span>' : '') +
       '</div>' + pkgNoteThreadHTML(e) +
     '</div>';
@@ -8855,12 +8857,56 @@ function addPkgNote(logKey, id, rerender) {
   showAlert('Note added.', 'lime');
 }
 
+// v132: switch a sock (packagingLog) or grip (gripPkgLog) packaging entry between
+// outsourced and in-house. Owner only. It changes the record, never stock. Switching to
+// In-House also removes the person paid (Sky's choice), so the job drops out of Outsourced
+// Work; that name is kept on the entry and put back if it is switched back. Each switch
+// adds a line to the entry's note thread.
+function togglePkgMethod(logKey, id, rerender) {
+  if (!(currentUser && currentUser.role === 'owner')) { showAlert('Only Sky can change this.', 'amber'); return; }
+  var e = findPkgEntry(logKey, id);
+  if (!e) return;
+  var outVal = logKey === 'gripPkgLog' ? 'outsourced' : 'fulfillment';
+  var outLbl = logKey === 'gripPkgLog' ? 'Outsourced' : 'Fulfillment Center';
+  var toInhouse = e.method !== 'inhouse';
+  var what = (e.qty || 0).toLocaleString() + ' on ' + fmtJobDate(e);
+  var text;
+  if (toInhouse) {
+    var payee = e.doneBy || '';
+    if (!confirm('Change this entry to In-House?\n\n' + what +
+        (payee ? '\n\n' + payee + ' will be removed as the person paid, so this job drops out of what you owe them in Outsourced Work. Switching it back puts them back.' : '') +
+        '\n\nStock does not change.')) return;
+    e.method = 'inhouse';
+    if (payee) { e.prevDoneBy = payee; delete e.doneBy; }
+    text = 'Changed from ' + outLbl + ' to In-House' + (payee ? '; removed ' + payee + ' as the person paid' : '');
+  } else {
+    var back = (!e.doneBy && e.prevDoneBy) ? e.prevDoneBy : '';
+    if (!confirm('Change this entry back to ' + outLbl + '?\n\n' + what +
+        (back ? '\n\n' + back + ' will be put back as the person paid, so it counts in Outsourced Work again.' : '') +
+        '\n\nStock does not change.')) return;
+    e.method = outVal;
+    if (back) { e.doneBy = back; delete e.prevDoneBy; }
+    text = 'Changed from In-House to ' + outLbl + (back ? '; ' + back + ' put back as the person paid' : '');
+  }
+  if (!e.noteThread) e.noteThread = [];
+  e.noteThread.push({ by: currentUser.name, at: new Date().toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' }), text: text });
+  persist(appData);
+  if (typeof rerender === 'function') rerender();
+  if (typeof renderVendorPay === 'function') { try { renderVendorPay(); } catch (err) {} }
+  showAlert('\u2713 ' + text + '.', 'lime');
+}
+
 // Shared HTML: renders the action buttons + note thread for one entry.
 // rerenderFnName is the string name of the history render fn to call back.
 function pkgEntryControls(logKey, e, rerenderFnName) {
   var isOwner = currentUser && currentUser.role === 'owner';
   var btns = '';
   btns += '<button class="hbtn" onclick="addPkgNote(\'' + logKey + '\',\'' + e.id + '\',' + rerenderFnName + ')" style="font-size:9px;padding:2px 7px">✎ Note</button>';
+  // v132: owner can switch a sock or grip packaging entry between outsourced and in-house
+  if (isOwner && (logKey === 'packagingLog' || logKey === 'gripPkgLog')) {
+    var outLbl = logKey === 'gripPkgLog' ? 'Outsourced' : 'Fulfillment Center';
+    btns += '<button class="hbtn" onclick="togglePkgMethod(\'' + logKey + '\',\'' + e.id + '\',' + rerenderFnName + ')" style="font-size:9px;padding:2px 7px" title="Change where this was packaged">\u21c4 ' + (e.method === 'inhouse' ? outLbl : 'In-House') + '</button>';
+  }
   if (isOwner) {
     if (e.voided) {
       btns += '<button class="hbtn" onclick="unvoidPkgEntry(\'' + logKey + '\',\'' + e.id + '\',' + rerenderFnName + ')" style="font-size:9px;color:var(--sky);padding:2px 7px">↩ Undo cross-out</button>';
@@ -9413,7 +9459,7 @@ var RECEIVE_ONLY_BLOCKED = [
   // Editing or removing past records (corrections)
   'editReceivingEntry', 'saveEditEntry', 'deleteReceivingEntry', 'clearReceivingHistory', 'clearStockHistory',
   'crossOutReceivingEntry', 'uncrossReceivingEntry', 'crossOutHistoryEntry', 'uncrossHistoryEntry',
-  'voidPkgEntry', 'unvoidPkgEntry', 'addPkgNote'];
+  'voidPkgEntry', 'unvoidPkgEntry', 'addPkgNote', 'togglePkgMethod'];
 var _roAllowedDepth = 0;   // above 0 while an allowed form is running
 var _roLastGood = null;    // the data as last loaded or saved, for the backstop
 
@@ -9735,7 +9781,7 @@ function submitHlpPackaging() {
 
   document.getElementById('hlp-size').value  = '';
   document.getElementById('hlp-qty').value   = '';
-  document.getElementById('hlp-by').value    = '';
+  document.getElementById('hlp-by').value    = currentUser ? currentUser.name : ''; // v132: keep the signed-in name (the box is locked)
   document.getElementById('hlp-notes').value = '';
   if(document.getElementById('hlp-vendor')) document.getElementById('hlp-vendor').value='';
   document.getElementById('hlp-preview').style.display = 'none';
@@ -9927,7 +9973,7 @@ function submitWspPackaging() {
   renderWspPkgHistory();
 
   document.getElementById('wsp-qty').value   = '';
-  document.getElementById('wsp-by').value    = '';
+  document.getElementById('wsp-by').value    = currentUser ? currentUser.name : ''; // v132: keep the signed-in name (the box is locked)
   document.getElementById('wsp-notes').value = '';
   if(document.getElementById('wsp-vendor')) document.getElementById('wsp-vendor').value='';
   document.getElementById('wsp-preview').style.display = 'none';
