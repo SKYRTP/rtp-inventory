@@ -970,7 +970,7 @@ body.owner-mode .team-only  { display: none; }
 </div>
 
 <header>
-  <div class="logo">RTP Inventory <span>Command</span> <span id="app-version" style="font-size:9px;color:var(--muted);font-weight:400">v133</span></div>
+  <div class="logo">RTP Inventory <span>Command</span> <span id="app-version" style="font-size:9px;color:var(--muted);font-weight:400">v134</span></div>
   <div class="hrow">
     <span class="sync-meta" id="sync-meta">Mar 8 – May 7 2026 Shopify data loaded</span>
   </div>
@@ -2473,14 +2473,12 @@ var PACKAGING = [
   {sku:'PKG-DMP-INS',name:'Dampener Instructions',variant:'Universal',cat:'raw-material',moq:20000,lead:14,
     linkedSkus:ALL_DMP_SKUS.map(function(s){return {s:s,q:1};})},
   // v133: holders and zip lock bags are used until stock runs out, then replaced by the tray + lid. No reorder.
-  {sku:'PKG-DMP-HLD',name:'Dampener Plastic Holders',variant:'Universal \u26d4 Phasing Out',cat:'raw-material',moq:0,lead:30,manualDaily:0,notes:'Phasing out: use until stock runs out, no reorder (replaced by tray + lid)'},
-  {sku:'PKG-DMP-ZLB',name:'Dampener Zip Lock Bags',variant:'Universal \u26d4 Phasing Out',cat:'raw-material',moq:0,lead:1,manualDaily:0,notes:'Phasing out: use until stock runs out, no reorder (replaced by tray + lid)'},
+  {sku:'PKG-DMP-HLD',name:'Dampener Plastic Holders',variant:'Universal \u26d4 Phasing Out',cat:'raw-material',moq:0,lead:30,manualDaily:0,notes:'Phasing out, no reorder'},
+  {sku:'PKG-DMP-ZLB',name:'Dampener Zip Lock Bags',variant:'Universal \u26d4 Phasing Out',cat:'raw-material',moq:0,lead:1,manualDaily:0,notes:'Phasing out, no reorder'},
   // v133: new dampener packaging from Blisterpak, 1 tray + 1 lid per packaged dampener; daily use from dampener sales
   {sku:'PKG-DMP-TRY',name:'Dampener Tray',variant:'Universal',cat:'raw-material',moq:7500,lead:42,
-    notes:'Blisterpak quote: $0.131 per tray + lid set ($0.0655 each) at 7,500 sets; $0.1028 a set at 15,000; $0.0888 a set at 30,000. Orders can ship plus or minus 10%. Lead about 6 weeks (Nov 2026 order: PO Nov 17, shipped Dec 11).',
     linkedSkus:ALL_DMP_SKUS.map(function(s){return {s:s,q:1};})},
   {sku:'PKG-DMP-LID',name:'Dampener Lid',variant:'Universal',cat:'raw-material',moq:7500,lead:42,
-    notes:'Blisterpak quote: $0.131 per tray + lid set ($0.0655 each) at 7,500 sets; $0.1028 a set at 15,000; $0.0888 a set at 30,000. Orders can ship plus or minus 10%. Lead about 6 weeks (Nov 2026 order: PO Nov 17, shipped Dec 11).',
     linkedSkus:ALL_DMP_SKUS.map(function(s){return {s:s,q:1};})},
   // Heel pad bags per size
   {sku:'PKG-HLP-INS',name:'Heel Pad Instructions',variant:'Universal',cat:'retail-pkg',moq:5000,lead:30,
