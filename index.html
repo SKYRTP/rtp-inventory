@@ -970,7 +970,7 @@ body.owner-mode .team-only  { display: none; }
 </div>
 
 <header>
-  <div class="logo">RTP Inventory <span>Command</span> <span id="app-version" style="font-size:9px;color:var(--muted);font-weight:400">v132</span></div>
+  <div class="logo">RTP Inventory <span>Command</span> <span id="app-version" style="font-size:9px;color:var(--muted);font-weight:400">v133</span></div>
   <div class="hrow">
     <span class="sync-meta" id="sync-meta">Mar 8 – May 7 2026 Shopify data loaded</span>
   </div>
@@ -1261,6 +1261,7 @@ body.owner-mode .team-only  { display: none; }
             <option value="highcedar">High Cedar</option>
             <option value="pouchcompany">Pouch Company</option>
             <option value="designplus">Design Plus</option>
+            <option value="blisterpak">Blisterpak</option>
           </select>
         </div>
 
@@ -1330,6 +1331,7 @@ body.owner-mode .team-only  { display: none; }
             <option value="High Cedar">High Cedar</option>
           <option value="pouchcompany">Pouch Company</option>
           <option value="Design Plus">Design Plus</option>
+          <option value="Blisterpak">Blisterpak</option>
           </select>
         </div>
       </div>
@@ -1408,7 +1410,7 @@ body.owner-mode .team-only  { display: none; }
     <!-- Packaged Dampener Returned Panel -->
     <div class="recv-form-wrap" id="pkg-dmp-panel">
       <div class="recv-form-title">&#x1F4E6; Packaged Dampener Returned</div>
-      <div class="recv-form-sub">Log when packaged dampeners come back. Deducts 1 assembled dampener + 1 instruction + 1 holder + 1 zip lock bag + 1 retail box. Adds to finished dampener stock.</div>
+      <div class="recv-form-sub">Log when packaged dampeners come back. Deducts 1 assembled dampener + 1 instruction + 1 retail box, plus either 1 tray + 1 lid or 1 holder + 1 zip lock bag (pick below). Adds to finished dampener stock.</div>
       <div class="recv-form">
         <div class="rfrow">
           <label class="rflabel">Color</label>
@@ -1429,6 +1431,14 @@ body.owner-mode .team-only  { display: none; }
         <div class="rfrow">
           <label class="rflabel">Quantity Returned</label>
           <input type="number" id="pkgdmp-qty" class="rfinput" min="1" placeholder="e.g. 500" oninput="onPkgDmpQtyChange()"/>
+        </div>
+        <div class="rfrow">
+          <label class="rflabel">Packaging used</label>
+          <select id="pkgdmp-pack" onchange="onPkgDmpQtyChange()" class="rfselect">
+            <option value="">Select packaging...</option>
+            <option value="tray">Tray + Lid</option>
+            <option value="bag">Holder + Zip Lock Bag (old, until it runs out)</option>
+          </select>
         </div>
         <div class="rfrow">
           <label class="rflabel">Returned By</label>
@@ -2062,6 +2072,7 @@ body.owner-mode .team-only  { display: none; }
         <option value="highcedar">High Cedar</option>
         <option value="pouchcompany">Pouch Company</option>
         <option value="designplus">Design Plus</option>
+            <option value="blisterpak">Blisterpak</option>
       </select>
     </div>
     <div class="frow" id="po-items-section">
@@ -2184,8 +2195,11 @@ var UNIV_COMPONENTS = [
   {sku:'RAW-DMP-RCHT-RTP-V', name:'Printed Ratchet — Road to Pro (Vertical)', meta:'After printing · 3-4 weeks at printer', lead:28, moq:0,
    note:'1 per dampener. Vertical logo. From unprinted ratchet stock.'},
   {sku:'PKG-DMP-INS',  name:'Instruction Cards',    meta:'Universal · MOQ 20,000 · 2 week lead',   lead:14,  moq:20000},
-  {sku:'PKG-DMP-HLD',  name:'Plastic Holders',       meta:'Universal · MOQ 10k (buy 20k) · 30d lead',lead:30, moq:10000},
-  {sku:'PKG-DMP-ZLB',  name:'Zip Lock Bags',         meta:'Universal · MOQ 10,000 · 1 day lead',   lead:1,   moq:10000}
+  {sku:'PKG-DMP-HLD',  name:'Plastic Holders \u26d4 Phasing Out', meta:'Universal · use until stock runs out, no reorder (replaced by tray + lid)',lead:30, moq:10000, phasingOut:true},
+  {sku:'PKG-DMP-ZLB',  name:'Zip Lock Bags \u26d4 Phasing Out',   meta:'Universal · use until stock runs out, no reorder (replaced by tray + lid)',lead:1, moq:10000, phasingOut:true},
+  // v133: tray + lid replace the plastic holder + zip lock bag (1 each per dampener), from Blisterpak
+  {sku:'PKG-DMP-TRY',  name:'Dampener Tray',         meta:'Universal · Blisterpak · MOQ 7,500 sets · about 6 weeks lead', lead:42, moq:7500},
+  {sku:'PKG-DMP-LID',  name:'Dampener Lid',          meta:'Universal · Blisterpak · MOQ 7,500 sets · about 6 weeks lead', lead:42, moq:7500}
 ];
 
 // Per-color items: raw dampers + retail box
@@ -2458,10 +2472,15 @@ var PACKAGING = [
   {sku:'RAW-DMP-RCHT-RTP-V',name:'Printed Ratchets Road to Pro',variant:'Vertical',cat:'raw-material',moq:0,lead:28},
   {sku:'PKG-DMP-INS',name:'Dampener Instructions',variant:'Universal',cat:'raw-material',moq:20000,lead:14,
     linkedSkus:ALL_DMP_SKUS.map(function(s){return {s:s,q:1};})},
-  {sku:'PKG-DMP-HLD',name:'Dampener Plastic Holders',variant:'Universal',cat:'raw-material',moq:10000,lead:30,
+  // v133: holders and zip lock bags are used until stock runs out, then replaced by the tray + lid. No reorder.
+  {sku:'PKG-DMP-HLD',name:'Dampener Plastic Holders',variant:'Universal \u26d4 Phasing Out',cat:'raw-material',moq:0,lead:30,manualDaily:0,notes:'Phasing out: use until stock runs out, no reorder (replaced by tray + lid)'},
+  {sku:'PKG-DMP-ZLB',name:'Dampener Zip Lock Bags',variant:'Universal \u26d4 Phasing Out',cat:'raw-material',moq:0,lead:1,manualDaily:0,notes:'Phasing out: use until stock runs out, no reorder (replaced by tray + lid)'},
+  // v133: new dampener packaging from Blisterpak, 1 tray + 1 lid per packaged dampener; daily use from dampener sales
+  {sku:'PKG-DMP-TRY',name:'Dampener Tray',variant:'Universal',cat:'raw-material',moq:7500,lead:42,
+    notes:'Blisterpak quote: $0.131 per tray + lid set ($0.0655 each) at 7,500 sets; $0.1028 a set at 15,000; $0.0888 a set at 30,000. Orders can ship plus or minus 10%. Lead about 6 weeks (Nov 2026 order: PO Nov 17, shipped Dec 11).',
     linkedSkus:ALL_DMP_SKUS.map(function(s){return {s:s,q:1};})},
-  // v130: daily use comes from dampener sales (1 bag per finished dampener), like the cards and holders, instead of a fixed 2,000
-  {sku:'PKG-DMP-ZLB',name:'Dampener Zip Lock Bags',variant:'Universal',cat:'raw-material',moq:10000,lead:1,
+  {sku:'PKG-DMP-LID',name:'Dampener Lid',variant:'Universal',cat:'raw-material',moq:7500,lead:42,
+    notes:'Blisterpak quote: $0.131 per tray + lid set ($0.0655 each) at 7,500 sets; $0.1028 a set at 15,000; $0.0888 a set at 30,000. Orders can ship plus or minus 10%. Lead about 6 weeks (Nov 2026 order: PO Nov 17, shipped Dec 11).',
     linkedSkus:ALL_DMP_SKUS.map(function(s){return {s:s,q:1};})},
   // Heel pad bags per size
   {sku:'PKG-HLP-INS',name:'Heel Pad Instructions',variant:'Universal',cat:'retail-pkg',moq:5000,lead:30,
@@ -2595,6 +2614,7 @@ var VALUE_CARD_CLASS = {
   'PKG-BOX-SOK-6':'packaging',
   'PKG-BUBBLE-MAILER':'packaging',
   'PKG-DMP-HLD':'packaging',
+  'PKG-DMP-TRY':'packaging', 'PKG-DMP-LID':'packaging',
   'PKG-DMP-INS':'packaging',
   'PKG-DMP-SHIP-BOX':'packaging',
   'PKG-DMP-ZLB':'packaging',
@@ -3708,7 +3728,7 @@ var INITIAL_STOCK = {
   'PKG-BOX-DMP-ORG':1,'PKG-BOX-DMP-GRN':1,'PKG-BOX-DMP-MNT':1,'PKG-BOX-DMP-LAV':1,
   'PKG-BOX-DMP-PNK':1,'PKG-BOX-DMP-YEL':1,
   'RAW-DMP-RCHT-UNPR':60000,'RAW-DMP-RCHT-LOGO-H':1000,'RAW-DMP-RCHT-RTP-V':1000,
-  'PKG-DMP-INS':50000,'PKG-DMP-HLD':17000,'PKG-DMP-ZLB':10000,
+  'PKG-DMP-INS':50000,'PKG-DMP-HLD':17000,'PKG-DMP-ZLB':10000,'PKG-DMP-TRY':0,'PKG-DMP-LID':0,
   'PKG-HLP-INS':1,'PKG-HLP-BAG-SML':3362,'PKG-HLP-BAG-MED':2194,'PKG-HLP-BAG-LRG':439,
   'PKG-SOK-RETAIL':1,'RAW-GRP-PTG':1,'RAW-GRP-PSG':1,'PKG-GRP-PTG-3PK':1,'PKG-GRP-PTG-6PK':1,'PKG-GRP-PTG-12PK':1,'PKG-GRP-PSG-3PK':1,'PKG-GRP-PSG-6PK':1,'PKG-GRP-PSG-12PK':1,'PKG-SOK-BOX':650,'PKG-DMP-SHIP-BOX':1,'PKG-BOX-SOK-4':1,'PKG-BOX-SOK-6':1,'PKG-BOX-13x13x13':1,'PKG-BOX-INF':1,'PKG-BUBBLE-MAILER':1,
   // Raw unpackaged socks — start from zero
@@ -4795,7 +4815,7 @@ function renderTable() {
     var rawD = sortRows(allRows.filter(function(r){ return r.sku.startsWith('RAW-DMP-') && !r.sku.startsWith('RAW-DMP-RCHT'); }), true);
     var rcht = sortRows(allRows.filter(function(r){ return r.sku.startsWith('RAW-DMP-RCHT'); }), true);
     var box  = sortRows(allRows.filter(function(r){ return r.sku.startsWith('PKG-BOX-DMP'); }), true);
-    var pts  = sortRows(allRows.filter(function(r){ return r.sku==='PKG-DMP-INS'||r.sku==='PKG-DMP-HLD'||r.sku==='PKG-DMP-ZLB'; }), true);
+    var pts  = sortRows(allRows.filter(function(r){ return r.sku==='PKG-DMP-INS'||r.sku==='PKG-DMP-HLD'||r.sku==='PKG-DMP-ZLB'||r.sku==='PKG-DMP-TRY'||r.sku==='PKG-DMP-LID'; }), true);
     var waspFin = sortRows(allRows.filter(function(r){ return r.sku==='PD-WSP-YEL-08P-1'; }), true);
     var waspBag = sortRows(allRows.filter(function(r){ return r.sku==='PKG-WSP-BAG'; }), true);
     var waspIns = sortRows(allRows.filter(function(r){ return r.sku==='PKG-WSP-INS'; }), true);
@@ -4960,7 +4980,7 @@ function renderTable() {
     // Everything non-PD except boxes (shipping boxes have their own filter)
     var rawDmps  = sortRows(allRows.filter(function(r){ return r.sku.startsWith('RAW-DMP-') && !r.sku.startsWith('RAW-DMP-RCHT'); }), true);
     var rchts    = sortRows(allRows.filter(function(r){ return r.sku.startsWith('RAW-DMP-RCHT'); }), true);
-    var dmpParts = sortRows(allRows.filter(function(r){ return r.sku==='PKG-DMP-INS'||r.sku==='PKG-DMP-HLD'||r.sku==='PKG-DMP-ZLB'; }), true);
+    var dmpParts = sortRows(allRows.filter(function(r){ return r.sku==='PKG-DMP-INS'||r.sku==='PKG-DMP-HLD'||r.sku==='PKG-DMP-ZLB'||r.sku==='PKG-DMP-TRY'||r.sku==='PKG-DMP-LID'; }), true);
     var rawHlp   = sortRows(allRows.filter(function(r){ return r.sku.startsWith('RAW-HLP'); }), true);
     var hlpBags  = sortRows(allRows.filter(function(r){ return r.sku.startsWith('PKG-HLP-BAG'); }), true);
     var hlpIns   = sortRows(allRows.filter(function(r){ return r.sku==='PKG-HLP-INS'; }), true);
@@ -5344,7 +5364,8 @@ function renderUniversalComponents() {
     // For ratchets: 1 printed per dampener but comes from unprinted (2 per dampener total)
     var dailyNeed=c.sku==='RAW-DMP-RCHT-UNPR'?totalDailyDmp*2:
       (c.sku==='RAW-DMP-RCHT-LOGO-H'||c.sku==='RAW-DMP-RCHT-RTP-V')?totalDailyDmp:totalDailyDmp;
-    var reorderPt=dailyNeed>0?Math.round(dailyNeed*c.lead):null;
+    if (c.phasingOut) dailyNeed = 0; // v133: used up, not reordered
+    var reorderPt=dailyNeed>0?Math.round(dailyNeed*(c.lead||DEFAULT_LEAD)):null;
     var sc=stockClass(stock,reorderPt);
     var pct=stock!==null&&reorderPt!==null?Math.min(100,Math.round(stock/Math.max(reorderPt*2,stock||1)*100)):0;
     var barColor=sc==='ok'?'var(--lime)':sc==='low'?'var(--amber)':'var(--red)';
@@ -6856,7 +6877,7 @@ var ITEM_LEAD_TIMES = {
   'PKG-BOX-DMP-ORG':30,'PKG-BOX-DMP-GRN':30,'PKG-BOX-DMP-MNT':30,'PKG-BOX-DMP-LAV':30,
   'PKG-BOX-DMP-PNK':30,'PKG-BOX-DMP-YEL':30,
   'PKG-SOK-BOX':3,'PKG-DMP-SHIP-BOX':3,'PKG-BOX-SOK-4':3,'PKG-BOX-SOK-6':3,'PKG-BOX-13x13x13':3,'PKG-BOX-INF':3,'PKG-BUBBLE-MAILER':3,'PKG-DMP-ZLB':1,'PKG-DMP-INS':14,
-  'PKG-DMP-HLD':30,'PKG-HLP-BAG-SML':30,'PKG-HLP-BAG-MED':30,'PKG-HLP-BAG-LRG':30,
+  'PKG-DMP-HLD':30,'PKG-DMP-TRY':42,'PKG-DMP-LID':42,'PKG-HLP-BAG-SML':30,'PKG-HLP-BAG-MED':30,'PKG-HLP-BAG-LRG':30,
   'PKG-SOK-RETAIL':30,'PD-PTG-WHT-3PK':30,'PD-PTG-BLK-3PK':30,
 };
 
@@ -8046,13 +8067,17 @@ var VENDOR_ITEMS = {
     {label:'Heel Pad Instructions',           sku:'PKG-HLP-INS'},
     {label:'Wasp Instructions',               sku:'PKG-WSP-INS'},
   ],
+  blisterpak: [
+    {label:'Dampener Tray',                   sku:'PKG-DMP-TRY'},
+    {label:'Dampener Lid',                    sku:'PKG-DMP-LID'},
+  ],
 };
 
 var VENDOR_NAMES = {
   sorbothane:'Sorbothane', wefoot:'Wefoot',
   essentra:'Essentra Components', customimprint:'Custom Imprint',
   moapackaging:'Moa Packaging', uline:'Uline', highcedar:'High Cedar',
-  pouchcompany:'Pouch Company', designplus:'Design Plus'
+  pouchcompany:'Pouch Company', designplus:'Design Plus', blisterpak:'Blisterpak'
 };
 
 function onVendorChange() {
@@ -8734,6 +8759,8 @@ function pkgLogMovements(logKey, e) {
     add('PKG-DMP-INS', e.insBefore, e.insAfter);
     add('PKG-DMP-HLD', e.hldBefore, e.hldAfter);
     add('PKG-DMP-ZLB', e.zlbBefore, e.zlbAfter);
+    add('PKG-DMP-TRY', e.tryBefore, e.tryAfter);   // v133
+    add('PKG-DMP-LID', e.lidBefore, e.lidAfter);   // v133
     add(e.boxSku, e.boxBefore, e.boxAfter);
     add(e.finDmpSku, e.finBefore, e.finAfter);
   } else if (logKey === 'hlpPkgLog') {
@@ -10012,18 +10039,26 @@ function onPkgDmpQtyChange() {
   if (!color || !qty) { if (prev) prev.style.display='none'; return; }
   var c = ASM_DMP_COLORS.find(function(x){ return x.key === color; });
   if (!c) return;
+  var pack = (document.getElementById('pkgdmp-pack') || {}).value || '';
   var asmStock = getStockFor(c.finSku)          || 0;
   var insStock = getStockFor('PKG-DMP-INS')     || 0;
   var hldStock = getStockFor('PKG-DMP-HLD')     || 0;
   var zlbStock = getStockFor('PKG-DMP-ZLB')     || 0;
+  var tryStock = getStockFor('PKG-DMP-TRY')     || 0;
+  var lidStock = getStockFor('PKG-DMP-LID')     || 0;
   var boxStock = getStockFor(c.boxSku)          || 0;
   var finStock = getStockFor('PD-SSD-' + color + '-V3') || 0;
   if (prev) prev.style.display = 'block';
   if (txt) txt.innerHTML =
     'Assembled (' + c.label + '): <b>' + asmStock + ' → ' + (asmStock - qty) + '</b> (-' + qty + ')<br>' +
     'Instructions: <b>' + insStock + ' → ' + (insStock - qty) + '</b> (-' + qty + ')<br>' +
-    'Holders: <b>' + hldStock + ' → ' + (hldStock - qty) + '</b> (-' + qty + ')<br>' +
-    'Zip Lock Bags: <b>' + zlbStock + ' → ' + (zlbStock - qty) + '</b> (-' + qty + ')<br>' +
+    (pack === 'tray' ?
+      'Trays: <b>' + tryStock + ' → ' + (tryStock - qty) + '</b> (-' + qty + ')<br>' +
+      'Lids: <b>' + lidStock + ' → ' + (lidStock - qty) + '</b> (-' + qty + ')<br>'
+    : pack === 'bag' ?
+      'Holders: <b>' + hldStock + ' → ' + (hldStock - qty) + '</b> (-' + qty + ')<br>' +
+      'Zip Lock Bags: <b>' + zlbStock + ' → ' + (zlbStock - qty) + '</b> (-' + qty + ')<br>'
+    : '<span style="color:var(--amber)">Pick the packaging used (Tray + Lid, or Holder + Zip Lock Bag)</span><br>') +
     'Retail Box (' + c.label + '): <b>' + boxStock + ' → ' + (boxStock - qty) + '</b> (-' + qty + ')<br>' +
     'Finished Dampener (' + c.label + '): <b>' + finStock + ' → ' + (finStock + qty) + '</b> (+' + qty + ')';
 }
@@ -10037,15 +10072,20 @@ function submitPkgDampener() {
   doneBy = doneBy.trim();
   if (!color) { alert('Please select a color.'); return; }
   if (!qty || qty < 1) { alert('Please enter a valid quantity.'); return; }
+  var pack = (document.getElementById('pkgdmp-pack') || {}).value || '';
+  if (pack !== 'tray' && pack !== 'bag') { alert('Please pick the packaging used: Tray + Lid, or Holder + Zip Lock Bag.'); return; }
   var c = ASM_DMP_COLORS.find(function(x){ return x.key === color; });
   if (!c) return;
   var finDmpSku = 'PD-SSD-' + color + '-V3';
+  // v133: the packaging pair actually used
+  var packA = pack === 'tray' ? 'PKG-DMP-TRY' : 'PKG-DMP-HLD';
+  var packB = pack === 'tray' ? 'PKG-DMP-LID' : 'PKG-DMP-ZLB';
 
   var stocks = {
     [c.finSku]:    getStockFor(c.finSku)    || 0,
     'PKG-DMP-INS': getStockFor('PKG-DMP-INS') || 0,
-    'PKG-DMP-HLD': getStockFor('PKG-DMP-HLD') || 0,
-    'PKG-DMP-ZLB': getStockFor('PKG-DMP-ZLB') || 0,
+    [packA]:       getStockFor(packA)       || 0,
+    [packB]:       getStockFor(packB)       || 0,
     [c.boxSku]:    getStockFor(c.boxSku)    || 0,
     [finDmpSku]:   getStockFor(finDmpSku)   || 0,
   };
@@ -10053,8 +10093,8 @@ function submitPkgDampener() {
   var deductions = {
     [c.finSku]:    -qty,
     'PKG-DMP-INS': -qty,
-    'PKG-DMP-HLD': -qty,
-    'PKG-DMP-ZLB': -qty,
+    [packA]:       -qty,
+    [packB]:       -qty,
     [c.boxSku]:    -qty,
     [finDmpSku]:   +qty,
   };
@@ -10074,14 +10114,20 @@ function submitPkgDampener() {
     date: todayLA(),
     color: c.label, key: color, qty: qty, by: by, notes: notes, doneBy: doneBy, paid: false,
     asmSku: c.finSku, finDmpSku: finDmpSku,
-    insSku: 'PKG-DMP-INS', hldSku: 'PKG-DMP-HLD', zlbSku: 'PKG-DMP-ZLB', boxSku: c.boxSku,
+    insSku: 'PKG-DMP-INS', boxSku: c.boxSku, pack: pack,
     asmBefore: stocks[c.finSku],    asmAfter: stocks[c.finSku]    - qty,
     insBefore: stocks['PKG-DMP-INS'], insAfter: stocks['PKG-DMP-INS'] - qty,
-    hldBefore: stocks['PKG-DMP-HLD'], hldAfter: stocks['PKG-DMP-HLD'] - qty,
-    zlbBefore: stocks['PKG-DMP-ZLB'], zlbAfter: stocks['PKG-DMP-ZLB'] - qty,
     boxBefore: stocks[c.boxSku],    boxAfter: stocks[c.boxSku]    - qty,
     finBefore: stocks[finDmpSku],   finAfter: stocks[finDmpSku]   + qty,
   });
+  var _ent = appData.pkgDmpLog[0];
+  if (pack === 'tray') {
+    _ent.trySku = 'PKG-DMP-TRY'; _ent.tryBefore = stocks['PKG-DMP-TRY']; _ent.tryAfter = stocks['PKG-DMP-TRY'] - qty;
+    _ent.lidSku = 'PKG-DMP-LID'; _ent.lidBefore = stocks['PKG-DMP-LID']; _ent.lidAfter = stocks['PKG-DMP-LID'] - qty;
+  } else {
+    _ent.hldSku = 'PKG-DMP-HLD'; _ent.hldBefore = stocks['PKG-DMP-HLD']; _ent.hldAfter = stocks['PKG-DMP-HLD'] - qty;
+    _ent.zlbSku = 'PKG-DMP-ZLB'; _ent.zlbBefore = stocks['PKG-DMP-ZLB']; _ent.zlbAfter = stocks['PKG-DMP-ZLB'] - qty;
+  }
 
   persist(appData);
   renderTable();
@@ -10091,7 +10137,7 @@ function submitPkgDampener() {
   document.getElementById('pkgdmp-color').value = '';
   document.getElementById('pkgdmp-qty').value = '';
   document.getElementById('pkgdmp-by').value = currentUser ? currentUser.name : '';
-  document.getElementById('pkgdmp-notes').value = '';
+  document.getElementById('pkgdmp-notes').value = ''; // packaging choice is kept for the next entry
   if(document.getElementById('pkgdmp-vendor')) document.getElementById('pkgdmp-vendor').value='';
   document.getElementById('pkgdmp-preview').style.display = 'none';
   showAlert('✓ ' + qty + ' ' + c.label + ' dampeners packaged and added to stock!', 'lime');
@@ -10112,7 +10158,8 @@ function renderPkgDmpHistory() {
         '<div style="display:flex;gap:4px">' + pkgEntryControls('pkgDmpLog', e, 'renderPkgDmpHistory') + '</div>' +
       '</div>' +
       '<div style="font-size:9px;color:var(--muted);margin-top:2px">' +
-        fmtJobDate(e) + (e.by ? ' &middot; ' + e.by : '') + pkgVoidBadge(e) +
+        fmtJobDate(e) + (e.pack === 'tray' ? ' &middot; Tray + Lid' : (e.pack === 'bag' || e.hldBefore !== undefined) ? ' &middot; Holder + Zip Lock Bag' : '') +
+        (e.by ? ' &middot; ' + e.by : '') + pkgVoidBadge(e) +
         (e.notes ? '<br><span style="color:var(--text-dim)">' + e.notes + '</span>' : '') +
       '</div>' + pkgNoteThreadHTML(e) +
     '</div>';
@@ -11012,7 +11059,7 @@ function mobRenderStock() {
     var rawD = allRows.filter(function(r){ return r.sku.startsWith('RAW-DMP-') && !r.sku.startsWith('RAW-DMP-RCHT'); });
     var rcht = allRows.filter(function(r){ return r.sku.startsWith('RAW-DMP-RCHT'); });
     var box  = allRows.filter(function(r){ return r.sku.startsWith('PKG-BOX-DMP'); });
-    var pts  = allRows.filter(function(r){ return r.sku==='PKG-DMP-INS'||r.sku==='PKG-DMP-HLD'||r.sku==='PKG-DMP-ZLB'; });
+    var pts  = allRows.filter(function(r){ return r.sku==='PKG-DMP-INS'||r.sku==='PKG-DMP-HLD'||r.sku==='PKG-DMP-ZLB'||r.sku==='PKG-DMP-TRY'||r.sku==='PKG-DMP-LID'; });
     var waspFin = allRows.filter(function(r){ return r.sku==='PD-WSP-YEL-08P-1'; });
     var waspBag = allRows.filter(function(r){ return r.sku==='PKG-WSP-BAG'; });
     var waspIns = allRows.filter(function(r){ return r.sku==='PKG-WSP-INS'; });
@@ -11081,7 +11128,7 @@ function mobRenderStock() {
   } else if (f === 'raw-material') {
     var rawDmps  = allRows.filter(function(r){ return r.sku.startsWith('RAW-DMP-') && !r.sku.startsWith('RAW-DMP-RCHT'); });
     var rchts    = allRows.filter(function(r){ return r.sku.startsWith('RAW-DMP-RCHT'); });
-    var dmpParts = allRows.filter(function(r){ return r.sku==='PKG-DMP-INS'||r.sku==='PKG-DMP-HLD'||r.sku==='PKG-DMP-ZLB'; });
+    var dmpParts = allRows.filter(function(r){ return r.sku==='PKG-DMP-INS'||r.sku==='PKG-DMP-HLD'||r.sku==='PKG-DMP-ZLB'||r.sku==='PKG-DMP-TRY'||r.sku==='PKG-DMP-LID'; });
     var rawHlp   = allRows.filter(function(r){ return r.sku.startsWith('RAW-HLP'); });
     var hlpBags  = allRows.filter(function(r){ return r.sku.startsWith('PKG-HLP-BAG'); });
     var hlpIns   = allRows.filter(function(r){ return r.sku === 'PKG-HLP-INS'; });
@@ -11685,6 +11732,7 @@ setTimeout(function(){
           <option value="highcedar">High Cedar</option>
           <option value="pouchcompany">Pouch Company</option>
           <option value="designplus">Design Plus</option>
+            <option value="blisterpak">Blisterpak</option>
         </select>
         <label class="mob-label">Item</label>
         <select id="mob-item" class="mob-select">
