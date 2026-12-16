@@ -2198,8 +2198,8 @@ var UNIV_COMPONENTS = [
   {sku:'PKG-DMP-HLD',  name:'Plastic Holders \u26d4 Phasing Out', meta:'Universal · use until stock runs out, no reorder (replaced by tray + lid)',lead:30, moq:10000, phasingOut:true},
   {sku:'PKG-DMP-ZLB',  name:'Zip Lock Bags \u26d4 Phasing Out',   meta:'Universal · use until stock runs out, no reorder (replaced by tray + lid)',lead:1, moq:10000, phasingOut:true},
   // v133: tray + lid replace the plastic holder + zip lock bag (1 each per dampener), from Blisterpak
-  {sku:'PKG-DMP-TRY',  name:'Dampener Tray',         meta:'Universal · Blisterpak · MOQ 7,500 sets · about 6 weeks lead', lead:42, moq:7500},
-  {sku:'PKG-DMP-LID',  name:'Dampener Lid',          meta:'Universal · Blisterpak · MOQ 7,500 sets · about 6 weeks lead', lead:42, moq:7500}
+  {sku:'PKG-DMP-TRY',  name:'Dampener Tray',         meta:'Universal · Blisterpak · MOQ 7,500 sets · about 6 weeks lead', lead:42, moq:7500, startsWithTray:true},
+  {sku:'PKG-DMP-LID',  name:'Dampener Lid',          meta:'Universal · Blisterpak · MOQ 7,500 sets · about 6 weeks lead', lead:42, moq:7500, startsWithTray:true}
 ];
 
 // Per-color items: raw dampers + retail box
@@ -2476,9 +2476,9 @@ var PACKAGING = [
   {sku:'PKG-DMP-HLD',name:'Dampener Plastic Holders',variant:'Universal \u26d4 Phasing Out',cat:'raw-material',moq:0,lead:30,manualDaily:0,notes:'Phasing out, no reorder'},
   {sku:'PKG-DMP-ZLB',name:'Dampener Zip Lock Bags',variant:'Universal \u26d4 Phasing Out',cat:'raw-material',moq:0,lead:1,manualDaily:0,notes:'Phasing out, no reorder'},
   // v133: new dampener packaging from Blisterpak, 1 tray + 1 lid per packaged dampener; daily use from dampener sales
-  {sku:'PKG-DMP-TRY',name:'Dampener Tray',variant:'Universal',cat:'raw-material',moq:7500,lead:42,
+  {sku:'PKG-DMP-TRY',name:'Dampener Tray',variant:'Universal',cat:'raw-material',moq:7500,lead:42,startsWithTray:true,
     linkedSkus:ALL_DMP_SKUS.map(function(s){return {s:s,q:1};})},
-  {sku:'PKG-DMP-LID',name:'Dampener Lid',variant:'Universal',cat:'raw-material',moq:7500,lead:42,
+  {sku:'PKG-DMP-LID',name:'Dampener Lid',variant:'Universal',cat:'raw-material',moq:7500,lead:42,startsWithTray:true,
     linkedSkus:ALL_DMP_SKUS.map(function(s){return {s:s,q:1};})},
   // Heel pad bags per size
   {sku:'PKG-HLP-INS',name:'Heel Pad Instructions',variant:'Universal',cat:'retail-pkg',moq:5000,lead:30,
@@ -4007,6 +4007,7 @@ function computeRow(p) {
   var moq   = p.moq || 0;
   var daily;
   if (ov.manualDaily !== undefined) { daily = ov.manualDaily; }
+  else if (p.startsWithTray && !trayPackagingStarted()) { daily = 0; } // v134: no usage until the first Tray + Lid packaging
   else if (p.linkedSkus) {
     daily=0; p.linkedSkus.forEach(function(lnk){daily+=(dailyMap[lnk.s]||0)*lnk.q;});
     daily=Math.round(daily*100)/100;
@@ -5147,6 +5148,12 @@ function getPairedSku(finSku) {
   return null;
 }
 
+// v134: the dampener tray and lid count as used (daily use, order-by date) only once a
+// Packaged Dampener entry with Tray + Lid has been logged (and not crossed out).
+function trayPackagingStarted() {
+  return (appData.pkgDmpLog || []).some(function(e){ return e && e.pack === 'tray' && !e.voided; });
+}
+
 function getPkgThreshold(finSku) {
   var ov = appData.overrides[finSku] || {};
   return ov.pkgThreshold !== undefined ? ov.pkgThreshold : 120;
@@ -5363,6 +5370,7 @@ function renderUniversalComponents() {
     var dailyNeed=c.sku==='RAW-DMP-RCHT-UNPR'?totalDailyDmp*2:
       (c.sku==='RAW-DMP-RCHT-LOGO-H'||c.sku==='RAW-DMP-RCHT-RTP-V')?totalDailyDmp:totalDailyDmp;
     if (c.phasingOut) dailyNeed = 0; // v133: used up, not reordered
+    if (c.startsWithTray && !trayPackagingStarted()) dailyNeed = 0; // v134
     var reorderPt=dailyNeed>0?Math.round(dailyNeed*(c.lead||DEFAULT_LEAD)):null;
     var sc=stockClass(stock,reorderPt);
     var pct=stock!==null&&reorderPt!==null?Math.min(100,Math.round(stock/Math.max(reorderPt*2,stock||1)*100)):0;
